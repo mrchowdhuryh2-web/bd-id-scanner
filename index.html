@@ -47,10 +47,14 @@ footer{text-align:center;color:#829ab9;font-size:12px;margin-top:22px;line-heigh
 
 <section class="card">
 <h2>২. শনাক্ত করা তথ্য যাচাই ও কপি করুন</h2>
-<p class="hint">OCR শতভাগ নির্ভুল নয়। বিশেষ করে বাংলা নাম, জন্মতারিখ ও দীর্ঘ নম্বরে ভুল হতে পারে। মূল নথির সঙ্গে মিলিয়ে ভুল সংশোধন করুন। শনাক্ত না হওয়া ঘর নিজে পূরণ করুন।</p>
+<p class="hint">OCR শতভাগ নির্ভুল নয়। বিশেষ করে বাংলা নাম, বাবা-মায়ের নাম, জন্মতারিখ ও দীর্ঘ নম্বরে ভুল হতে পারে। মূল নথির সঙ্গে মিলিয়ে ভুল সংশোধন করুন। শনাক্ত না হওয়া ঘর নিজে পূরণ করুন।</p>
 <div class="fields">
 <div class="field"><label for="bn">সম্পূর্ণ নাম (বাংলা)</label><div class="fieldrow"><input id="bn" autocomplete="off"><button data-copy="bn">Copy</button></div></div>
 <div class="field"><label for="en">Full Name (English)</label><div class="fieldrow"><input id="en" autocomplete="off"><button data-copy="en">Copy</button></div></div>
+<div class="field"><label for="fatherBn">পিতার নাম (বাংলা)</label><div class="fieldrow"><input id="fatherBn" autocomplete="off"><button data-copy="fatherBn">Copy</button></div></div>
+<div class="field"><label for="fatherEn">Father's Name (English)</label><div class="fieldrow"><input id="fatherEn" autocomplete="off"><button data-copy="fatherEn">Copy</button></div></div>
+<div class="field"><label for="motherBn">মাতার নাম (বাংলা)</label><div class="fieldrow"><input id="motherBn" autocomplete="off"><button data-copy="motherBn">Copy</button></div></div>
+<div class="field"><label for="motherEn">Mother's Name (English)</label><div class="fieldrow"><input id="motherEn" autocomplete="off"><button data-copy="motherEn">Copy</button></div></div>
 <div class="field"><label for="dob">জন্ম তারিখ / Date of Birth</label><div class="fieldrow"><input id="dob" placeholder="DD Month YYYY"><button data-copy="dob">Copy</button></div></div>
 <div class="field"><label for="day">জন্ম দিন / Day</label><div class="fieldrow"><input id="day"><button data-copy="day">Copy</button></div></div>
 <div class="field"><label for="month">জন্ম মাস / Month</label><div class="fieldrow"><input id="month"><button data-copy="month">Copy</button></div></div>
@@ -90,7 +94,6 @@ function normalizeDigits(s){return s.replace(/[০-৯]/g,d=>'০১২৩৪৫
 function parseFields(text){
   const lines=text.split(/\r?\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
   const full=lines.join('\n');
-  // Only extract names when OCR finds a recognizable label and a value on/after it.
   function afterLabel(regex, removeRegex){
     for(let i=0;i<lines.length;i++){
       if(regex.test(lines[i])){
@@ -100,29 +103,32 @@ function parseFields(text){
       }
     }return '';
   }
-  let en=afterLabel(/\bname\b/i,/^.*?\bname\b\s*[:：\-]?/i);
-  let bn=afterLabel(/নাম/,/^.*?নাম\s*[:：\-]?/);
-  // Do not accept a label itself as a name.
-  if(/^(name|full name)$/i.test(en))en='';
-  if(/^নাম$/.test(bn))bn='';
+  const en=afterLabel(/\bname\b/i,/^.*?\bname\b\s*[:：\-]?/i);
+  const bn=afterLabel(/নাম/,/^.*?নাম\s*[:：\-]?/);
+  const fatherBn=afterLabel(/পিতার নাম|পিতা\s*:/,/^.*?(?:পিতার নাম|পিতা)\s*[:：\-]?/);
+  const motherBn=afterLabel(/মাতার নাম|মাতা\s*:/,/^.*?(?:মাতার নাম|মাতা)\s*[:：\-]?/);
+  const fatherEn=afterLabel(/\bFather(?:'s)?\b/i,/^.*?\bFather(?:'s)?(?:\s+Name)?\s*[:：\-]?/i);
+  const motherEn=afterLabel(/\bMother(?:'s)?\b/i,/^.*?\bMother(?:'s)?(?:\s+Name)?\s*[:：\-]?/i);
   const dateRegex=/(?:\b\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4}\b)|(?:\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}\b)|(?:\b\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}\b)|(?:[০-৯]{1,2}[\/.-][০-৯]{1,2}[\/.-][০-৯]{4})/i;
   const dm=full.match(dateRegex);let date=dm?dm[0].trim():'',day='',month='',year='';
   let m=date.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
   let n=date.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
   let y=date.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})$/);
   if(m){day=m[1];month=m[2];year=m[3]}else if(n){day=n[1];month=n[2];year=n[3]}else if(y){year=y[1];month=y[2];day=y[3]}
-  const normalized=normalizeDigits(full);
-  const numberLabel=/(?:NID|National\s*ID|Birth\s*Registration|Registration\s*(?:No|Number)|নিবন্ধন\s*(?:নম্বর|নং)|জাতীয়\s*পরিচয়পত্র)/i;
+  if(year && (+year<1900 || +year>new Date().getFullYear())){date='';day='';month='';year='';}
+  const normalized=full.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
   let idno='';
+  const labels=/(?:NID|National\s*ID|ID\s*(?:No|Number)|Identity\s*(?:No|Number)|Birth\s*Registration|Registration\s*(?:No|Number)|নিবন্ধন\s*(?:নম্বর|নং)|জাতীয়\s*পরিচয়পত্র|পরিচয়পত্র\s*নং)/i;
   for(const line of normalized.split(/\r?\n/)){
-    if(numberLabel.test(line)){
-      const match=line.match(/\d{10,17}/);
-      if(match){idno=match[0];break;}
+    if(labels.test(line)){
+      const match=line.replace(/[OQ]/g,'0').match(/\d(?:[\s-]*\d){9,16}/);
+      if(match){idno=match[0].replace(/\D/g,'');break;}
     }
   }
-  // Deliberately do not guess an unlabeled long number.
-  $('bn').value=bn;$('en').value=en;$('dob').value=date;
-  $('day').value=day;$('month').value=month;$('year').value=year;$('idno').value=idno;
+  $('bn').value=bn;$('en').value=en;
+  $('fatherBn').value=fatherBn;$('fatherEn').value=fatherEn;
+  $('motherBn').value=motherBn;$('motherEn').value=motherEn;
+  $('dob').value=date;$('day').value=day;$('month').value=month;$('year').value=year;$('idno').value=idno;
 }
 $('scan').addEventListener('click',async()=>{
   if(!selectedFile)return;
@@ -134,7 +140,20 @@ $('scan').addEventListener('click',async()=>{
       if(m.status)$('status').textContent=m.status+(m.progress!=null?' • '+Math.round(m.progress*100)+'%':'');
       if(m.progress!=null)setProgress(m.progress*100);
     }});
-    const {data}=await worker.recognize(selectedFile);
+    const source=await createImageBitmap(selectedFile);
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(3,Math.max(2,1800/Math.max(source.width,source.height)));
+    canvas.width=Math.round(source.width*scale);canvas.height=Math.round(source.height*scale);
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(source,0,0,canvas.width,canvas.height);
+    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+    for(let i=0;i<pixels.data.length;i+=4){
+      const gray=.299*pixels.data[i]+.587*pixels.data[i+1]+.114*pixels.data[i+2];
+      const v=Math.max(0,Math.min(255,(gray-128)*1.35+128));
+      pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v;
+    }
+    ctx.putImageData(pixels,0,0);
+    const {data}=await worker.recognize(canvas);
     $('raw').value=data.text||'';parseFields(data.text||'');setProgress(100);
     $('status').textContent='স্ক্যান সম্পন্ন। তথ্যগুলো মূল নথির সঙ্গে মিলিয়ে যাচাই করুন।';
   }catch(err){console.error(err);$('status').textContent='স্ক্যান ব্যর্থ হয়েছে। পরিষ্কার/উচ্চ রেজল্যুশনের ছবি দিয়ে আবার চেষ্টা করুন।';}
@@ -151,11 +170,11 @@ document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',a
   const old=b.textContent;b.textContent='Copied!';setTimeout(()=>b.textContent=old,1100);
 }));
 $('copyall').addEventListener('click',()=>copyText([
-['বাংলা নাম','bn'],['English Name','en'],['জন্ম তারিখ','dob'],['জন্ম দিন','day'],['জন্ম মাস','month'],['জন্ম সাল','year'],['NID / Birth Registration Number','idno']
+['বাংলা নাম','bn'],['English Name','en'],['পিতার নাম (বাংলা)','fatherBn'],["Father's Name (English)",'fatherEn'],['মাতার নাম (বাংলা)','motherBn'],["Mother's Name (English)",'motherEn'],['জন্ম তারিখ','dob'],['জন্ম দিন','day'],['জন্ম মাস','month'],['জন্ম সাল','year'],['NID / Birth Registration Number','idno']
 ].map(([label,id])=>label+': '+$(id).value).join('\n')));
 $('copyraw').addEventListener('click',()=>copyText($('raw').value));
 $('clear').addEventListener('click',()=>{
-  ['bn','en','dob','day','month','year','idno','raw'].forEach(id=>$(id).value='');
+  ['bn','en','fatherBn','fatherEn','motherBn','motherEn','dob','day','month','year','idno','raw'].forEach(id=>$(id).value='');
   $('copyStatus').textContent='';$('status').textContent='সব তথ্য মুছে ফেলা হয়েছে।';setProgress(0);
   $('file').value='';selectedFile=null;$('scan').disabled=true;$('preview').hidden=true;
   if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
