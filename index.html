@@ -37,7 +37,7 @@ footer{text-align:center;color:#829ab9;font-size:12px;margin-top:22px;line-heigh
 
 <section class="card">
 <h2>১. ডকুমেন্টের ছবি নির্বাচন করুন</h2>
-<p class="hint">NID কার্ড বা জন্ম নিবন্ধনের পরিষ্কার, সোজা ও আলোযুক্ত ছবি দিন। একবারে একটি ছবি স্ক্যান করুন।</p>
+<p class="hint">NID কার্ডের সামনের পাশ বা জন্ম নিবন্ধনের পরিষ্কার, সোজা ও আলোযুক্ত ছবি দিন। NID-এর সামনের পাশেই পিতা-মাতার নাম থাকলে সেগুলো পড়ার চেষ্টা করবে। একবারে একটি ছবি স্ক্যান করুন।</p>
 <label class="upload" for="file"><div style="font-size:30px">▧</div><strong>ছবি নির্বাচন / এখানে ট্যাপ করুন</strong><span>JPG, PNG, WEBP • সর্বোচ্চ 12 MB</span><input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <img id="preview" class="preview" hidden alt="নির্বাচিত ডকুমেন্টের প্রিভিউ">
 <button id="scan" class="primary" disabled>তথ্য স্ক্যান করুন (Scan & Auto-Fill)</button>
@@ -47,7 +47,7 @@ footer{text-align:center;color:#829ab9;font-size:12px;margin-top:22px;line-heigh
 
 <section class="card">
 <h2>২. শনাক্ত করা তথ্য যাচাই ও কপি করুন</h2>
-<p class="hint">OCR শতভাগ নির্ভুল নয়। বিশেষ করে বাংলা নাম, বাবা-মায়ের নাম, জন্মতারিখ ও দীর্ঘ নম্বরে ভুল হতে পারে। মূল নথির সঙ্গে মিলিয়ে ভুল সংশোধন করুন। শনাক্ত না হওয়া ঘর নিজে পূরণ করুন।</p>
+<p class="hint">OCR শতভাগ নির্ভুল নয়। বিশেষ করে বাংলা নাম, বাবা-মায়ের নাম, জন্মতারিখ ও দীর্ঘ নম্বরে ভুল হতে পারে। ইংরেজি নাম কার্ডে মুদ্রিত না থাকলে নিজে লিখে যাচাই করুন; বাংলা থেকে ইংরেজি বানান অনুমান করে সরকারি বানান বলা যায় না। মূল নথির সঙ্গে মিলিয়ে ভুল সংশোধন করুন।</p>
 <div class="fields">
 <div class="field"><label for="bn">সম্পূর্ণ নাম (বাংলা)</label><div class="fieldrow"><input id="bn" autocomplete="off"><button data-copy="bn">Copy</button></div></div>
 <div class="field"><label for="en">Full Name (English)</label><div class="fieldrow"><input id="en" autocomplete="off"><button data-copy="en">Copy</button></div></div>
@@ -94,37 +94,63 @@ function normalizeDigits(s){return s.replace(/[০-৯]/g,d=>'০১২৩৪৫
 function parseFields(text){
   const lines=text.split(/\r?\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
   const full=lines.join('\n');
-  function afterLabel(regex, removeRegex){
+  const clean=s=>(s||'').replace(/^[\s:：|—-]+|[\s:：|—-]+$/g,'').trim();
+
+  function valueAfter(labels, excluded){
     for(let i=0;i<lines.length;i++){
-      if(regex.test(lines[i])){
-        let value=lines[i].replace(removeRegex,'').replace(/^[:：\-\s]+/,'').trim();
-        if(value.length>2 && !/^(name|নাম|full name)$/i.test(value))return value;
-        if(lines[i+1] && lines[i+1].length>2)return lines[i+1];
+      if(labels.test(lines[i])){
+        let v=clean(lines[i].replace(labels,''));
+        if(v.length>2 && !(excluded||/^$/).test(v)) return v;
+        for(let j=i+1;j<Math.min(lines.length,i+3);j++){
+          const next=clean(lines[j]);
+          if(next.length>2 && !/^(name|father|mother|পিতা|মাতা|নাম|date of birth)$/i.test(next)) return next;
+        }
       }
-    }return '';
+    }
+    return '';
   }
-  const en=afterLabel(/\bname\b/i,/^.*?\bname\b\s*[:：\-]?/i);
-  const bn=afterLabel(/নাম/,/^.*?নাম\s*[:：\-]?/);
-  const fatherBn=afterLabel(/পিতার নাম|পিতা\s*:/,/^.*?(?:পিতার নাম|পিতা)\s*[:：\-]?/);
-  const motherBn=afterLabel(/মাতার নাম|মাতা\s*:/,/^.*?(?:মাতার নাম|মাতা)\s*[:：\-]?/);
-  const fatherEn=afterLabel(/\bFather(?:'s)?\b/i,/^.*?\bFather(?:'s)?(?:\s+Name)?\s*[:：\-]?/i);
-  const motherEn=afterLabel(/\bMother(?:'s)?\b/i,/^.*?\bMother(?:'s)?(?:\s+Name)?\s*[:：\-]?/i);
+
+  // Labels are used first; avoid treating the document heading as the person's name.
+  let en=valueAfter(/^(?:Name|Full Name)\s*[:：-]?/i,/^(?:national|identity|government)/i);
+  let bn=valueAfter(/^(?:নাম)\s*[:：-]?/);
+  let fatherBn=valueAfter(/^(?:পিতার নাম|পিতা)\s*[:：-]?/);
+  let motherBn=valueAfter(/^(?:মাতার নাম|মাতা)\s*[:：-]?/);
+  let fatherEn=valueAfter(/^(?:Father(?:'s)?(?: Name)?)\s*[:：-]?/i);
+  let motherEn=valueAfter(/^(?:Mother(?:'s)?(?: Name)?)\s*[:：-]?/i);
+
+  // On many card scans, labels and values are separated into adjacent lines.
+  if(!en){
+    const candidate=lines.find(x=>/^[A-Z][A-Z .'-]{4,}$/.test(x) &&
+      !/(GOVERNMENT|BANGLADESH|NATIONAL|IDENTITY|PEOPLE|REPUBLIC|DATE OF BIRTH|CARD)/i.test(x));
+    if(candidate) en=candidate.trim();
+  }
+
   const dateRegex=/(?:\b\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4}\b)|(?:\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}\b)|(?:\b\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}\b)|(?:[০-৯]{1,2}[\/.-][০-৯]{1,2}[\/.-][০-৯]{4})/i;
   const dm=full.match(dateRegex);let date=dm?dm[0].trim():'',day='',month='',year='';
   let m=date.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
   let n=date.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
   let y=date.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})$/);
-  if(m){day=m[1];month=m[2];year=m[3]}else if(n){day=n[1];month=n[2];year=n[3]}else if(y){year=y[1];month=y[2];day=y[3]}
+  if(m){day=m[1];month=m[2];year=m[3]}
+  else if(n){day=n[1];month=n[2];year=n[3]}
+  else if(y){year=y[1];month=y[2];day=y[3]}
   if(year && (+year<1900 || +year>new Date().getFullYear())){date='';day='';month='';year='';}
+
   const normalized=full.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
-  let idno='';
-  const labels=/(?:NID|National\s*ID|ID\s*(?:No|Number)|Identity\s*(?:No|Number)|Birth\s*Registration|Registration\s*(?:No|Number)|নিবন্ধন\s*(?:নম্বর|নং)|জাতীয়\s*পরিচয়পত্র|পরিচয়পত্র\s*নং)/i;
+  const candidates=[];
   for(const line of normalized.split(/\r?\n/)){
-    if(labels.test(line)){
-      const match=line.replace(/[OQ]/g,'0').match(/\d(?:[\s-]*\d){9,16}/);
-      if(match){idno=match[0].replace(/\D/g,'');break;}
-    }
+    const digits=line.replace(/[^0-9]/g,'');
+    if([10,13,17].includes(digits.length)) candidates.push(digits);
   }
+  let idno='';
+  // Prefer a candidate on a line mentioning NID/ID/number; otherwise accept
+  // a unique 10/13/17-digit candidate only, so unrelated numbers are not guessed.
+  const labeledLine=normalized.split(/\r?\n/).find(line=>/(NID|National\s*ID|ID\s*(?:No|Number)|পরিচয়পত্র|নিবন্ধন)/i.test(line));
+  if(labeledLine){
+    const d=labeledLine.replace(/[^0-9]/g,'');
+    if([10,13,17].includes(d.length)) idno=d;
+  }
+  if(!idno && candidates.length===1) idno=candidates[0];
+
   $('bn').value=bn;$('en').value=en;
   $('fatherBn').value=fatherBn;$('fatherEn').value=fatherEn;
   $('motherBn').value=motherBn;$('motherEn').value=motherEn;
@@ -153,8 +179,13 @@ $('scan').addEventListener('click',async()=>{
       pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v;
     }
     ctx.putImageData(pixels,0,0);
-    const {data}=await worker.recognize(canvas);
-    $('raw').value=data.text||'';parseFields(data.text||'');setProgress(100);
+    let combinedText='';
+    for (const mode of ['6','11']) {
+      await worker.setParameters({ tessedit_pageseg_mode: mode });
+      const result=await worker.recognize(canvas);
+      if(result.data && result.data.text) combinedText += (combinedText?'\\n--- OCR pass '+mode+' ---\\n':'') + result.data.text;
+    }
+    $('raw').value=combinedText;parseFields(combinedText);setProgress(100);
     $('status').textContent='স্ক্যান সম্পন্ন। তথ্যগুলো মূল নথির সঙ্গে মিলিয়ে যাচাই করুন।';
   }catch(err){console.error(err);$('status').textContent='স্ক্যান ব্যর্থ হয়েছে। পরিষ্কার/উচ্চ রেজল্যুশনের ছবি দিয়ে আবার চেষ্টা করুন।';}
   finally{if(worker)await worker.terminate();$('scan').disabled=false;}
